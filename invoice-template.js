@@ -1,4 +1,3 @@
-
 (function () {
   "use strict";
 
@@ -41,10 +40,25 @@
     ].filter(Boolean).join(", ");
   }
 
+  function draftDate(inv) {
+    const raw = inv.created_at;
+    if (raw === undefined || raw === null || raw === "") return "Date unavailable";
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return "Date unavailable";
+    return d.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    });
+  }
+
   function renderInvoice(inv) {
     inv = inv || {};
 
-    const issued = String(inv.status || "").toLowerCase() === "issued";
+    // "active" is the current final status; "issued" is accepted for older records.
+    const issued = ["active", "issued"].includes(
+      String(inv.status || "").toLowerCase()
+    );
     const customer = inv.customer_snapshot || {};
     const address = addressText(inv.address_snapshot || "");
     const items = Array.isArray(inv.items_snapshot)
@@ -76,8 +90,13 @@
     const tax = Number(inv.tax_amount || 0);
     const total = Number(inv.grand_total ?? inv.total ?? 0);
 
-    const invoiceNumber = inv.invoice_number || "";
-    const invoiceDate = inv.invoice_date || "";
+    const invoiceNumber = issued
+      ? (inv.invoice_number || inv.order_id || "")
+      : "DRAFT-" + (inv.order_id || "ORDER");
+
+    const invoiceDate = issued
+      ? (inv.invoice_date || draftDate(inv))
+      : draftDate(inv);
 
     return `
 <!doctype html>
@@ -225,11 +244,11 @@
     </div>
 
     <div class="box">
-      <b>Invoice number:</b>
-      ${escapeHtml(invoiceNumber || "Pending confirmation")}<br>
+      <b>${issued ? "Invoice number:" : "Draft reference:"}</b>
+      ${escapeHtml(invoiceNumber)}<br>
 
-      <b>Invoice date:</b>
-      ${escapeHtml(invoiceDate || "Pending confirmation")}<br>
+      <b>${issued ? "Invoice date:" : "Draft date:"}</b>
+      ${escapeHtml(invoiceDate)}<br>
 
       <b>Order ID:</b>
       ${escapeHtml(inv.order_id || "")}<br>
@@ -285,7 +304,7 @@
     ${
       issued
         ? "This invoice has been finalized."
-        : "Draft invoice — not yet finalized. Final invoice number and date will be assigned after order confirmation."
+        : "Draft reference and draft date are shown for tracking only. The invoice will become active after order confirmation."
     }
   </div>
 </body>
