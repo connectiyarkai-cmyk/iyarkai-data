@@ -41,8 +41,14 @@
   }
 
   function draftDate(inv) {
-    const raw = inv.created_at;
+    let raw = inv.created_at;
     if (raw === undefined || raw === null || raw === "") return "Date unavailable";
+
+    // Accept Firestore Timestamps (Admin app) as well as strings / numbers / Dates.
+    if (raw && typeof raw.toDate === "function") {
+      raw = raw.toDate();
+    }
+
     const d = new Date(raw);
     if (isNaN(d.getTime())) return "Date unavailable";
     return d.toLocaleDateString("en-IN", {
@@ -312,6 +318,7 @@
     `;
   }
 
+  // Shared export used by the Customer app and the Admin portal.
   window.IyarkaiInvoice = {
     render: renderInvoice
   };
